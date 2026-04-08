@@ -47,15 +47,21 @@
   }
 
   // Create container for selected text (dictionary or translation)
+  // For dictionary: use floating popup
+  // For translation: embed after selection end
   function createContainerForSelection(text, isDictionary = false) {
     // Remove existing selection container
     const existing = document.querySelector('.pt-selection-container');
     if (existing) {
       existing.remove();
     }
+    const existingMarker = document.querySelector('.pt-selection-end');
+    if (existingMarker) {
+      existingMarker.remove();
+    }
 
     const container = document.createElement('div');
-    container.className = isDictionary ? 'pt-selection-container pt-dictionary' : 'pt-selection-container';
+    container.className = isDictionary ? 'pt-selection-container pt-dictionary' : 'pt-translation-container';
     container.innerHTML = `
       <div class="pt-translation-header">
         <span class="pt-translation-label">${isDictionary ? '📖 dictionary' : '翻译'}</span>
@@ -71,20 +77,47 @@
 
     container.querySelector('.pt-close-btn').addEventListener('click', () => {
       container.remove();
+      const marker = document.querySelector('.pt-selection-end');
+      if (marker) marker.remove();
     });
 
-    // Position near cursor or selection
     const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      container.style.position = 'fixed';
-      container.style.left = rect.left + 'px';
-      container.style.top = (rect.bottom + 10) + 'px';
-      container.style.zIndex = '999999';
+
+    if (isDictionary) {
+      // Dictionary: floating popup near selection
+      if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        container.classList.add('pt-floating');
+        container.style.position = 'fixed';
+        container.style.left = rect.left + 'px';
+        container.style.top = (rect.bottom + 10) + 'px';
+        container.style.zIndex = '999999';
+      }
+      document.body.appendChild(container);
+    } else {
+      // Translation: embed after selection end
+      if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+
+        // Create a marker span at the end of selection
+        const marker = document.createElement('span');
+        marker.className = 'pt-selection-end';
+        marker.style.display = 'inline';
+
+        // Insert marker at end of selection
+        const endRange = range.cloneRange();
+        endRange.collapse(false); // Collapse to end
+        endRange.insertNode(marker);
+
+        // Insert container after marker
+        marker.parentNode.insertBefore(container, marker.nextSibling);
+      } else {
+        // Fallback: append to body
+        document.body.appendChild(container);
+      }
     }
 
-    document.body.appendChild(container);
     return container;
   }
 
