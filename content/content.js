@@ -4,10 +4,10 @@
   'use strict';
 
   let currentParagraph = null;
-  let hoveredParagraph = null;  // For shortcut mode, track hovered element
+  let hoveredParagraph = null;
   let isCtrlPressed = false;
-  let ctrlHoldTimer = null;     // For hold mode timer
-  let isCtrlHoldReady = false;  // For hold mode, whether Ctrl has been held for 2s
+  let ctrlHoldTimer = null;
+  let isCtrlHoldReady = false;
   let isTranslating = false;
   let config = {
     translatorType: 'microsoft',
@@ -26,6 +26,12 @@
 
   loadConfig();
 
+  // Check if text is a single English word
+  function isEnglishWord(text) {
+    const trimmed = text.trim();
+    return /^[a-zA-Z]+$/.test(trimmed) && trimmed.length >= 2 && trimmed.length <= 30;
+  }
+
   // Generate unique ID for paragraph
   function getParagraphId(paragraph) {
     if (paragraph.dataset.ptId) {
@@ -43,38 +49,35 @@
   }
 
   // Create translation display container (persistent)
-  function createTranslationContainer(paragraph) {
+  function createTranslationContainer(paragraph, isDictionary = false) {
     const id = getParagraphId(paragraph);
 
-    // Remove existing translation for this paragraph if any
     const existing = document.querySelector(`[data-pt-for="${id}"]`);
     if (existing) {
       existing.remove();
     }
 
     const container = document.createElement('div');
-    container.className = 'pt-translation-container';
+    container.className = isDictionary ? 'pt-translation-container pt-dictionary' : 'pt-translation-container';
     container.dataset.ptFor = id;
     container.innerHTML = `
       <div class="pt-translation-header">
-        <span class="pt-translation-label">翻译</span>
+        <span class="pt-translation-label">${isDictionary ? '📖 dictionary' : '翻译'}</span>
         <button class="pt-close-btn" title="关闭">×</button>
       </div>
       <div class="pt-translation-content">
         <div class="pt-translation-loading">
           <span class="pt-spinner"></span>
-          <span>翻译中...</span>
+          <span>${isDictionary ? '查词典中...' : '翻译中...'}</span>
         </div>
       </div>
     `;
 
-    // Close button handler
     container.querySelector('.pt-close-btn').addEventListener('click', () => {
       container.remove();
       paragraph.classList.remove('pt-has-translation');
     });
 
-    // Insert after the paragraph
     paragraph.parentNode.insertBefore(container, paragraph.nextSibling);
     paragraph.classList.add('pt-has-translation');
 
@@ -96,6 +99,49 @@
     }
   }
 
+  // Show dictionary result
+  function showDictionary(paragraph, data, isError = false) {
+    const id = getParagraphId(paragraph);
+    const container = document.querySelector(`[data-pt-for="${id}"]`);
+
+    if (!container) return;
+
+    const contentDiv = container.querySelector('.pt-translation-content');
+
+    if (isError) {
+      contentDiv.innerHTML = `<div class="pt-translation-error">${data}</div>`;
+      return;
+    }
+
+    if (data.raw) {
+      // JSON parsing failed, show raw content
+      contentDiv.innerHTML = `<div class="pt-translation-text">${data.raw}</div>`;
+      return;
+    }
+
+    // Build dictionary HTML
+    let html = `<div class="pt-dictionary-word">${data.word}</div>`;
+
+    if (data.parts && data.parts.length > 0) {
+      html += '<div class="pt-dictionary-parts">';
+      data.parts.forEach(part => {
+        html += `<div class="pt-dictionary-part"><span class="pt-pos">${part.pos}</span> <span class="pt-meaning">${part.meaning}</span></div>`;
+      });
+      html += '</div>';
+    }
+
+    if (data.phrases && data.phrases.length > 0) {
+      html += '<div class="pt-dictionary-phrases">';
+      html += '<div class="pt-phrases-label">常用词组：</div>';
+      data.phrases.forEach(phrase => {
+        html += `<div class="pt-phrase">• ${phrase}</div>`;
+      });
+      html += '</div>';
+    }
+
+    contentDiv.innerHTML = html;
+  }
+
   // Translate text
   async function translate(paragraph) {
     if (isTranslating) return;
@@ -105,7 +151,32 @@
     if (!text) return;
 
     isTranslating = true;
-    createTranslationContainer(paragraph);
+
+    // Check if it's a single English word
+    if (isEnglishWord(text)) {
+      createTranslationContainer(paragraph, true);
+
+      try {
+        const response = await chrome.runtime.sendMessage({
+          action: 'dictionary',
+          word: text.toLowerCase()
+        });
+
+        if (response.error) {
+          showDictionary(paragraph, response.error, true);
+        } else {
+          showDictionary(paragraph, response.dictionary);
+        }
+      } catch (error) {
+        showDictionary(paragraph, '查词典失败: ' + error.message, true);
+      } finally {
+        isTranslating = false;
+      }
+      return;
+    }
+
+    // Regular translation
+    createTranslationContainer(paragraph, false);
 
     try {
       const response = await chrome.runtime.sendMessage({
@@ -136,7 +207,7 @@
     if (!translatableTags.includes(tagName)) return false;
 
     const text = element.innerText?.trim();
-    if (!text || text.length < 5) return false;
+    if (!text || text.length < 2) return false;
     if (text.length > 5000) return false;
     if (element.closest('.pt-translation-container')) return false;
     if (element.classList.contains('pt-has-translation')) return false;
@@ -169,17 +240,15 @@
     return null;
   }
 
-  // Mouse move handler - tracks hovered paragraph
+  // Mouse move handler
   function handleMouseMove(event) {
     const paragraph = findParagraphElement(event.target);
     hoveredParagraph = paragraph;
 
-    // For hold mode: show ready indicator when Ctrl is held for 2s
     if (config.triggerMode === 'hold' && isCtrlHoldReady && paragraph) {
       paragraph.classList.add('pt-ready');
     }
 
-    // For hover mode: translate immediately when Ctrl pressed
     if (config.triggerMode === 'hover' && isCtrlPressed && paragraph && paragraph !== currentParagraph) {
       currentParagraph = paragraph;
       translate(paragraph);
@@ -192,7 +261,6 @@
       isCtrlPressed = true;
       document.body.classList.add('pt-translate-mode');
 
-      // For hold mode: start 2s timer
       if (config.triggerMode === 'hold') {
         ctrlHoldTimer = setTimeout(() => {
           isCtrlHoldReady = true;
@@ -201,7 +269,6 @@
       }
     }
 
-    // For shortcut mode: Ctrl+Z triggers translation
     if (config.triggerMode === 'shortcut' && event.key === 'z' && event.ctrlKey && hoveredParagraph) {
       event.preventDefault();
       translate(hoveredParagraph);
@@ -216,13 +283,11 @@
       document.body.classList.remove('pt-translate-mode');
       document.body.classList.remove('pt-translate-ready');
 
-      // Clear hold timer
       if (ctrlHoldTimer) {
         clearTimeout(ctrlHoldTimer);
         ctrlHoldTimer = null;
       }
 
-      // Remove ready indicator
       document.querySelectorAll('.pt-ready').forEach(el => {
         el.classList.remove('pt-ready');
       });
@@ -231,7 +296,7 @@
     }
   }
 
-  // For hold mode: translate when clicking on ready paragraph
+  // Click handler
   function handleClick(event) {
     if (config.triggerMode === 'hold' && isCtrlHoldReady) {
       const paragraph = findParagraphElement(event.target);

@@ -6,7 +6,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleTranslation(request)
       .then(sendResponse)
       .catch(error => sendResponse({ error: error.message }));
-    return true; // Keep message channel open for async response
+    return true;
+  }
+
+  if (request.action === 'dictionary') {
+    handleDictionaryLookup(request)
+      .then(sendResponse)
+      .catch(error => sendResponse({ error: error.message }));
+    return true;
   }
 
   if (request.action === 'getConfig') {
@@ -73,6 +80,69 @@ async function translateWithMicrosoft(text, targetLang, subscriptionKey, region)
 
   const data = await response.json();
   return { translation: data[0]?.translations[0]?.text || '' };
+}
+
+async function handleDictionaryLookup(request) {
+  const config = await chrome.storage.sync.get({
+    deepseekKey: ''
+  });
+
+  if (!config.deepseekKey) {
+    throw new Error('词典功能需要配置 DeepSeek API Key');
+  }
+
+  const { word } = request;
+  return await lookupDictionary(word, config.deepseekKey);
+}
+
+async function lookupDictionary(word, apiKey) {
+  const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'deepseek-chat',
+      messages: [
+        {
+          role: 'system',
+          content: 'You are an English dictionary. For the given word, output a structured response with: 1. Part of speech (n./v./adj./adv./prep./conj./interj.) 2. Chinese meaning for each part of speech 3. Up to 3 common phrases. Format strictly as JSON: {"word":"xxx","parts":[{"pos":"n.","meaning":"含义"},{"pos":"v.","meaning":"含义"}],"phrases":["短语1","短语2"]}. If no common phrases, set phrases to empty array [].'
+        },
+        {
+          role: 'user',
+          content: word
+        }
+      ],
+      temperature: 0.1,
+      max_tokens: 500
+    })
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error?.message || 'DeepSeek API 错误');
+  }
+
+  const data = await response.json();
+  const content = data.choices[0]?.message?.content?.trim() || '';
+
+  // Parse JSON response
+  try {
+    // Extract JSON from response (handle potential markdown code blocks)
+    let jsonStr = content;
+    if (content.includes('```json')) {
+      jsonStr = content.match(/```json\s*([\s\S]*?)\s*```/)?.[1] || content;
+    } else if (content.includes('```')) {
+      jsonStr = content.match(/```\s*([\s\S]*?)\s*```/)?.[1] || content;
+    }
+
+    const result = JSON.parse(jsonStr);
+    return { dictionary: result };
+  } catch (e) {
+    // If JSON parsing fails, return raw content
+    return { dictionary: { word, raw: content } };
+  }
 }
 
 async function translateWithDeepSeek(text, targetLang, apiKey) {

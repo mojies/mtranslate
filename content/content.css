@@ -135,6 +135,64 @@
   font-style: italic;
 }
 
+/* Dictionary styles */
+.pt-dictionary {
+  border-left-color: #34a853;
+}
+
+.pt-dictionary .pt-translation-label {
+  color: #34a853;
+}
+
+.pt-dictionary-word {
+  font-size: 18px;
+  font-weight: 600;
+  color: #202124;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.15);
+}
+
+.pt-dictionary-parts {
+  margin-bottom: 12px;
+}
+
+.pt-dictionary-part {
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+
+.pt-pos {
+  display: inline-block;
+  min-width: 40px;
+  color: #34a853;
+  font-weight: 500;
+}
+
+.pt-meaning {
+  color: #202124;
+}
+
+.pt-dictionary-phrases {
+  background: rgba(52, 168, 83, 0.08);
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+.pt-phrases-label {
+  font-size: 12px;
+  color: #5f6368;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.pt-phrase {
+  color: #202124;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
   .pt-translation-container {
@@ -187,5 +245,38 @@
 
   .pt-translation-error {
     color: #f28b82;
+  }
+
+  .pt-dictionary {
+    border-left-color: #81c995;
+  }
+
+  .pt-dictionary .pt-translation-label {
+    color: #81c995;
+  }
+
+  .pt-dictionary-word {
+    color: #e8eaed;
+    border-bottom-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .pt-pos {
+    color: #81c995;
+  }
+
+  .pt-meaning {
+    color: #e8eaed;
+  }
+
+  .pt-dictionary-phrases {
+    background: rgba(129, 201, 149, 0.15);
+  }
+
+  .pt-phrases-label {
+    color: #9aa0a6;
+  }
+
+  .pt-phrase {
+    color: #e8eaed;
   }
 }
