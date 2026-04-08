@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>段落翻译设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="container">
+    <h1>⚙️ 段落翻译设置</h1>
+
+    <section class="settings-section">
+      <h2>翻译服务</h2>
+      <div class="form-group">
+        <label for="translatorType">选择翻译服务</label>
+        <select id="translatorType">
+          <option value="microsoft">微软翻译（默认）</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+        <p class="hint">选择要使用的翻译服务提供商</p>
+      </div>
+    </section>
+
+    <section class="settings-section" id="microsoftSettings">
+      <h2>微软翻译设置</h2>
+      <div class="form-group">
+        <label for="microsoftKey">API 订阅密钥</label>
+        <input type="password" id="microsoftKey" placeholder="输入你的 Azure 订阅密钥">
+        <p class="hint">
+          在 <a href="https://portal.azure.com" target="_blank">Azure Portal</a> 获取
+        </p>
+      </div>
+      <div class="form-group">
+        <label for="microsoftRegion">服务区域</label>
+        <input type="text" id="microsoftRegion" placeholder="例如: eastasia" value="global">
+        <p class="hint">Azure 翻译服务的区域，默认为 global</p>
+      </div>
+    </section>
+
+    <section class="settings-section" id="deepseekSettings" style="display: none;">
+      <h2>DeepSeek 设置</h2>
+      <div class="form-group">
+        <label for="deepseekKey">API Key</label>
+        <input type="password" id="deepseekKey" placeholder="输入你的 DeepSeek API Key">
+        <p class="hint">
+          在 <a href="https://platform.deepseek.com" target="_blank">DeepSeek 平台</a> 获取
+        </p>
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h2>触发方式</h2>
+      <div class="form-group">
+        <label for="triggerMode">选择触发方式</label>
+        <select id="triggerMode">
+          <option value="hold">按住 Ctrl 超过 2s（推荐）</option>
+          <option value="shortcut">按下 Ctrl+Z</option>
+          <option value="hover">按住 Ctrl + 鼠标悬停（容易误触发）</option>
+        </select>
+        <p class="hint">选择翻译触发方式，避免意外触发</p>
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h2>翻译语言</h2>
+      <div class="form-group">
+        <label for="targetLang">目标语言</label>
+        <select id="targetLang">
+          <option value="zh-Hans">简体中文</option>
+          <option value="zh-Hant">繁体中文</option>
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+        </select>
+        <p class="hint">选择翻译的目标语言</p>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="saveBtn" class="btn-primary">保存设置</button>
+      <span id="status" class="status"></span>
+    </div>
+
+    <section class="help-section">
+      <h2>使用说明</h2>
+      <ol>
+        <li>配置你选择的翻译服务的 API Key</li>
+        <li>保存设置</li>
+        <li>根据触发方式设置：
+          <ul>
+            <li><strong>按住 Ctrl 超过 2s</strong>：先按住 Ctrl 2 秒，再移动鼠标到段落</li>
+            <li><strong>Ctrl+Z</strong>：鼠标悬停段落，然后按 Ctrl+Z</li>
+          </ul>
+        </li>
+        <li>翻译结果会嵌入网页，点击 × 可关闭</li>
+      </ol>
+
+      <h3>微软翻译 API 获取方法</h3>
+      <ol>
+        <li>访问 <a href="https://azure.microsoft.com/services/cognitive-services/translator/" target="_blank">Azure Translator</a></li>
+        <li>创建翻译服务资源</li>
+        <li>获取密钥和区域</li>
+      </ol>
+
+      <h3>DeepSeek API 获取方法</h3>
+      <ol>
+        <li>访问 <a href="https://platform.deepseek.com" target="_blank">DeepSeek 平台</a></li>
+        <li>注册/登录账号</li>
+        <li>在 API Keys 页面创建新的 API Key</li>
+      </ol>
+    </section>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
