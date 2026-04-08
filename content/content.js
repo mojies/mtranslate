@@ -32,23 +32,178 @@
     return /^[a-zA-Z]+$/.test(trimmed) && trimmed.length >= 2 && trimmed.length <= 30;
   }
 
-  // Generate unique ID for paragraph
+  // Get selected text
+  function getSelectedText() {
+    const selection = window.getSelection();
+    if (selection && selection.toString().trim()) {
+      return selection.toString().trim();
+    }
+    return null;
+  }
+
+  // Generate unique ID
+  function generateId() {
+    return 'pt-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+  }
+
+  // Create container for selected text (dictionary or translation)
+  function createContainerForSelection(text, isDictionary = false) {
+    // Remove existing selection container
+    const existing = document.querySelector('.pt-selection-container');
+    if (existing) {
+      existing.remove();
+    }
+
+    const container = document.createElement('div');
+    container.className = isDictionary ? 'pt-selection-container pt-dictionary' : 'pt-selection-container';
+    container.innerHTML = `
+      <div class="pt-translation-header">
+        <span class="pt-translation-label">${isDictionary ? '📖 dictionary' : '翻译'}</span>
+        <button class="pt-close-btn" title="关闭">×</button>
+      </div>
+      <div class="pt-translation-content">
+        <div class="pt-translation-loading">
+          <span class="pt-spinner"></span>
+          <span>${isDictionary ? '查词典中...' : '翻译中...'}</span>
+        </div>
+      </div>
+    `;
+
+    container.querySelector('.pt-close-btn').addEventListener('click', () => {
+      container.remove();
+    });
+
+    // Position near cursor or selection
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount > 0) {
+      const range = selection.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      container.style.position = 'fixed';
+      container.style.left = rect.left + 'px';
+      container.style.top = (rect.bottom + 10) + 'px';
+      container.style.zIndex = '999999';
+    }
+
+    document.body.appendChild(container);
+    return container;
+  }
+
+  // Show dictionary result
+  function showDictionaryResult(container, data, isError = false) {
+    const contentDiv = container.querySelector('.pt-translation-content');
+
+    if (isError) {
+      contentDiv.innerHTML = `<div class="pt-translation-error">${data}</div>`;
+      return;
+    }
+
+    if (data.raw) {
+      contentDiv.innerHTML = `<div class="pt-translation-text">${data.raw}</div>`;
+      return;
+    }
+
+    let html = `<div class="pt-dictionary-word">${data.word}</div>`;
+
+    if (data.parts && data.parts.length > 0) {
+      html += '<div class="pt-dictionary-parts">';
+      data.parts.forEach(part => {
+        html += `<div class="pt-dictionary-part"><span class="pt-pos">${part.pos}</span> <span class="pt-meaning">${part.meaning}</span></div>`;
+      });
+      html += '</div>';
+    }
+
+    if (data.phrases && data.phrases.length > 0) {
+      html += '<div class="pt-dictionary-phrases">';
+      html += '<div class="pt-phrases-label">常用词组：</div>';
+      data.phrases.forEach(phrase => {
+        html += `<div class="pt-phrase">• ${phrase}</div>`;
+      });
+      html += '</div>';
+    }
+
+    contentDiv.innerHTML = html;
+  }
+
+  // Show translation result
+  function showTranslationResult(container, text, isError = false) {
+    const contentDiv = container.querySelector('.pt-translation-content');
+    if (isError) {
+      contentDiv.innerHTML = `<div class="pt-translation-error">${text}</div>`;
+    } else {
+      contentDiv.innerHTML = `<div class="pt-translation-text">${text}</div>`;
+    }
+  }
+
+  // Handle selected text (dictionary or translation)
+  async function handleSelectedText() {
+    if (isTranslating) return;
+
+    const selectedText = getSelectedText();
+    if (!selectedText) return null;
+
+    isTranslating = true;
+
+    // Check if it's a single English word
+    if (isEnglishWord(selectedText)) {
+      const container = createContainerForSelection(selectedText, true);
+
+      try {
+        const response = await chrome.runtime.sendMessage({
+          action: 'dictionary',
+          word: selectedText.toLowerCase()
+        });
+
+        if (response.error) {
+          showDictionaryResult(container, response.error, true);
+        } else {
+          showDictionaryResult(container, response.dictionary);
+        }
+      } catch (error) {
+        showDictionaryResult(container, '查词典失败: ' + error.message, true);
+      } finally {
+        isTranslating = false;
+      }
+      return true;
+    }
+
+    // Regular translation for selected text
+    const container = createContainerForSelection(selectedText, false);
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: 'translate',
+        text: selectedText,
+        targetLang: config.targetLang
+      });
+
+      if (response.error) {
+        showTranslationResult(container, response.error, true);
+      } else {
+        showTranslationResult(container, response.translation);
+      }
+    } catch (error) {
+      showTranslationResult(container, '翻译失败: ' + error.message, true);
+    } finally {
+      isTranslating = false;
+    }
+    return true;
+  }
+
+  // Paragraph translation (existing logic)
   function getParagraphId(paragraph) {
     if (paragraph.dataset.ptId) {
       return paragraph.dataset.ptId;
     }
-    const id = 'pt-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+    const id = generateId();
     paragraph.dataset.ptId = id;
     return id;
   }
 
-  // Check if paragraph already has translation
   function hasTranslation(paragraph) {
     const id = getParagraphId(paragraph);
     return document.querySelector(`[data-pt-for="${id}"]`) !== null;
   }
 
-  // Create translation display container (persistent)
   function createTranslationContainer(paragraph, isDictionary = false) {
     const id = getParagraphId(paragraph);
 
@@ -84,7 +239,6 @@
     return container;
   }
 
-  // Show translation result
   function showTranslation(paragraph, text, isError = false) {
     const id = getParagraphId(paragraph);
     const container = document.querySelector(`[data-pt-for="${id}"]`);
@@ -99,7 +253,6 @@
     }
   }
 
-  // Show dictionary result
   function showDictionary(paragraph, data, isError = false) {
     const id = getParagraphId(paragraph);
     const container = document.querySelector(`[data-pt-for="${id}"]`);
@@ -114,12 +267,10 @@
     }
 
     if (data.raw) {
-      // JSON parsing failed, show raw content
       contentDiv.innerHTML = `<div class="pt-translation-text">${data.raw}</div>`;
       return;
     }
 
-    // Build dictionary HTML
     let html = `<div class="pt-dictionary-word">${data.word}</div>`;
 
     if (data.parts && data.parts.length > 0) {
@@ -142,8 +293,7 @@
     contentDiv.innerHTML = html;
   }
 
-  // Translate text
-  async function translate(paragraph) {
+  async function translateParagraph(paragraph) {
     if (isTranslating) return;
     if (hasTranslation(paragraph)) return;
 
@@ -152,7 +302,6 @@
 
     isTranslating = true;
 
-    // Check if it's a single English word
     if (isEnglishWord(text)) {
       createTranslationContainer(paragraph, true);
 
@@ -175,7 +324,6 @@
       return;
     }
 
-    // Regular translation
     createTranslationContainer(paragraph, false);
 
     try {
@@ -209,13 +357,12 @@
     const text = element.innerText?.trim();
     if (!text || text.length < 2) return false;
     if (text.length > 5000) return false;
-    if (element.closest('.pt-translation-container')) return false;
+    if (element.closest('.pt-translation-container') || element.closest('.pt-selection-container')) return false;
     if (element.classList.contains('pt-has-translation')) return false;
 
     return true;
   }
 
-  // Find the most suitable paragraph element
   function findParagraphElement(element) {
     let current = element;
 
@@ -240,6 +387,18 @@
     return null;
   }
 
+  // Trigger translation based on mode
+  async function triggerTranslation() {
+    // Priority: selected text > hovered paragraph
+    const handled = await handleSelectedText();
+    if (handled) return;
+
+    // No selection, fallback to hovered paragraph
+    if (hoveredParagraph) {
+      await translateParagraph(hoveredParagraph);
+    }
+  }
+
   // Mouse move handler
   function handleMouseMove(event) {
     const paragraph = findParagraphElement(event.target);
@@ -251,7 +410,7 @@
 
     if (config.triggerMode === 'hover' && isCtrlPressed && paragraph && paragraph !== currentParagraph) {
       currentParagraph = paragraph;
-      translate(paragraph);
+      triggerTranslation();
     }
   }
 
@@ -269,9 +428,9 @@
       }
     }
 
-    if (config.triggerMode === 'shortcut' && event.key === 'z' && event.ctrlKey && hoveredParagraph) {
+    if (config.triggerMode === 'shortcut' && event.key === 'z' && event.ctrlKey) {
       event.preventDefault();
-      translate(hoveredParagraph);
+      triggerTranslation();
     }
   }
 
@@ -296,13 +455,10 @@
     }
   }
 
-  // Click handler
+  // Click handler (for hold mode)
   function handleClick(event) {
     if (config.triggerMode === 'hold' && isCtrlHoldReady) {
-      const paragraph = findParagraphElement(event.target);
-      if (paragraph && paragraph.classList.contains('pt-ready')) {
-        translate(paragraph);
-      }
+      triggerTranslation();
     }
   }
 
