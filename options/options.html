@@ -47,6 +47,24 @@
           在 <a href="https://platform.deepseek.com" target="_blank">DeepSeek 平台</a> 获取
         </p>
       </div>
+      <div class="form-group">
+        <label>使用模式</label>
+        <div class="radio-group">
+          <label class="radio-option">
+            <input type="radio" name="usageMode" value="light" checked>
+            <span class="radio-label">少量使用</span>
+            <span class="radio-desc">偶尔翻译，使用简洁中文提示词（最省 token）</span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="usageMode" value="heavy">
+            <span class="radio-label">大量使用</span>
+            <span class="radio-desc">频繁翻译，启用缓存优化可节省约 90% 提示词费用</span>
+          </label>
+        </div>
+        <p class="hint">
+          缓存有效期约几小时到几天。少量模式提示词约 10 tokens，大量模式约 100 tokens（需 >64 tokens 才能触发缓存）。
+        </p>
+      </div>
     </section>
 
     <section class="settings-section">

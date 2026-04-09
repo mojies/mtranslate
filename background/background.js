@@ -37,7 +37,8 @@ async function handleTranslation(request) {
     microsoftKey: '',
     microsoftRegion: 'global',
     deepseekKey: '',
-    targetLang: 'zh-Hans'
+    targetLang: 'zh-Hans',
+    usageMode: 'light'
   });
 
   const { text, targetLang } = request;
@@ -51,7 +52,7 @@ async function handleTranslation(request) {
     if (!config.deepseekKey) {
       throw new Error('请先配置 DeepSeek API Key');
     }
-    return await translateWithDeepSeek(text, targetLang || config.targetLang, config.deepseekKey);
+    return await translateWithDeepSeek(text, targetLang || config.targetLang, config.deepseekKey, config.usageMode);
   }
 
   throw new Error('未知的翻译服务类型');
@@ -84,7 +85,8 @@ async function translateWithMicrosoft(text, targetLang, subscriptionKey, region)
 
 async function handleDictionaryLookup(request) {
   const config = await chrome.storage.sync.get({
-    deepseekKey: ''
+    deepseekKey: '',
+    usageMode: 'light'
   });
 
   if (!config.deepseekKey) {
@@ -92,10 +94,38 @@ async function handleDictionaryLookup(request) {
   }
 
   const { word } = request;
-  return await lookupDictionary(word, config.deepseekKey);
+  return await lookupDictionary(word, config.deepseekKey, config.usageMode);
 }
 
-async function lookupDictionary(word, apiKey) {
+async function lookupDictionary(word, apiKey, usageMode) {
+  // Short Chinese prompt for light usage (most token-efficient, ~15 tokens)
+  const shortPrompt = '你是英语词典。输出JSON格式：{"word":"单词","parts":[{"pos":"n.","meaning":"含义"}],"phrases":["短语1"]}。不要输出其他内容。';
+
+  // Long English prompt for heavy usage (enables DeepSeek context caching, requires >64 tokens, ~100 tokens)
+  const longPrompt = `You are an authoritative English dictionary assistant. Your task is to provide comprehensive lexical information for English words in a structured format.
+
+For each word, provide:
+1. Part of speech classification (n./v./adj./adv./prep./conj./interj.)
+2. Chinese meaning for each part of speech
+3. Up to 3 common phrases or collocations
+
+Output Format (strict JSON):
+{
+  "word": "the input word",
+  "parts": [
+    {"pos": "n.", "meaning": "Chinese meaning for noun form"},
+    {"pos": "v.", "meaning": "Chinese meaning for verb form"}
+  ],
+  "phrases": ["phrase 1", "phrase 2", "phrase 3"]
+}
+
+Important Rules:
+- Only include parts of speech that actually apply to the word
+- If no common phrases exist, set phrases to empty array []
+- Output ONLY the JSON object, no additional text or explanations`;
+
+  const systemPrompt = usageMode === 'heavy' ? longPrompt : shortPrompt;
+
   const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -107,7 +137,7 @@ async function lookupDictionary(word, apiKey) {
       messages: [
         {
           role: 'system',
-          content: 'You are an English dictionary. For the given word, output a structured response with: 1. Part of speech (n./v./adj./adv./prep./conj./interj.) 2. Chinese meaning for each part of speech 3. Up to 3 common phrases. Format strictly as JSON: {"word":"xxx","parts":[{"pos":"n.","meaning":"含义"},{"pos":"v.","meaning":"含义"}],"phrases":["短语1","短语2"]}. If no common phrases, set phrases to empty array [].'
+          content: systemPrompt
         },
         {
           role: 'user',
@@ -145,7 +175,7 @@ async function lookupDictionary(word, apiKey) {
   }
 }
 
-async function translateWithDeepSeek(text, targetLang, apiKey) {
+async function translateWithDeepSeek(text, targetLang, apiKey, usageMode) {
   const langMap = {
     'zh-Hans': '简体中文',
     'zh-Hant': '繁体中文',
@@ -154,6 +184,28 @@ async function translateWithDeepSeek(text, targetLang, apiKey) {
     'ko': '한국어'
   };
   const targetLanguage = langMap[targetLang] || targetLang;
+
+  // Short Chinese prompt for light usage (most token-efficient, ~10 tokens)
+  const shortPrompt = '你是专业翻译。只输出翻译结果，不要添加任何解释或注释。';
+
+  // Long English prompt for heavy usage (enables DeepSeek context caching, requires >64 tokens, ~100 tokens)
+  const longPrompt = `You are a professional translator specializing in accurate and natural translations. Your task is to translate the given text into the target language while preserving the original meaning, tone, and style.
+
+Translation Guidelines:
+1. Maintain the original meaning without adding or removing information
+2. Preserve the tone and style of the source text
+3. Use natural and idiomatic expressions in the target language
+4. Handle technical terms and proper nouns appropriately
+5. Output ONLY the translated text without any explanations, notes, or additional commentary
+
+Do not include any meta-information, alternatives, or explanations in your response.`;
+
+  const systemPrompt = usageMode === 'heavy' ? longPrompt : shortPrompt;
+
+  // Short user message for light usage
+  const userMessage = usageMode === 'heavy'
+    ? `Target language: ${targetLanguage}\nText to translate:\n${text}`
+    : `翻译成${targetLanguage}：\n${text}`;
 
   const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
@@ -166,11 +218,11 @@ async function translateWithDeepSeek(text, targetLang, apiKey) {
       messages: [
         {
           role: 'system',
-          content: 'You are a professional translator. Output only the translated text without any explanations or notes.'
+          content: systemPrompt
         },
         {
           role: 'user',
-          content: `Translate the following to ${targetLanguage}:\n${text}`
+          content: userMessage
         }
       ],
       temperature: 0.1,

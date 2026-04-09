@@ -12,6 +12,7 @@
 
 .pt-has-translation {
   position: relative;
+  padding-left: 8px;
 }
 
 .pt-has-translation::before {
@@ -20,7 +21,7 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 3px;
+  width: 4px;
   background: #4285f4;
   border-radius: 2px;
 }

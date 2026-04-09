@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const deepseekKey = document.getElementById('deepseekKey');
   const targetLang = document.getElementById('targetLang');
   const triggerMode = document.getElementById('triggerMode');
+  const usageModeRadios = document.querySelectorAll('input[name="usageMode"]');
   const saveBtn = document.getElementById('saveBtn');
   const status = document.getElementById('status');
 
@@ -32,7 +33,8 @@ document.addEventListener('DOMContentLoaded', () => {
     microsoftRegion: 'global',
     deepseekKey: '',
     targetLang: 'zh-Hans',
-    triggerMode: 'hold'
+    triggerMode: 'hold',
+    usageMode: 'light'
   }, (config) => {
     translatorType.value = config.translatorType;
     microsoftKey.value = config.microsoftKey;
@@ -40,18 +42,23 @@ document.addEventListener('DOMContentLoaded', () => {
     deepseekKey.value = config.deepseekKey;
     targetLang.value = config.targetLang;
     triggerMode.value = config.triggerMode;
+    // Set usage mode radio
+    const usageRadio = document.querySelector(`input[name="usageMode"][value="${config.usageMode || 'light'}"]`);
+    if (usageRadio) usageRadio.checked = true;
     updateSettingsVisibility();
   });
 
   // Save settings
   saveBtn.addEventListener('click', () => {
+    const usageMode = document.querySelector('input[name="usageMode"]:checked')?.value || 'light';
     const config = {
       translatorType: translatorType.value,
       microsoftKey: microsoftKey.value.trim(),
       microsoftRegion: microsoftRegion.value.trim() || 'global',
       deepseekKey: deepseekKey.value.trim(),
       targetLang: targetLang.value,
-      triggerMode: triggerMode.value
+      triggerMode: triggerMode.value,
+      usageMode: usageMode
     };
 
     // Validate
