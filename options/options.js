@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const deepseekKey = document.getElementById('deepseekKey');
   const targetLang = document.getElementById('targetLang');
   const triggerMode = document.getElementById('triggerMode');
+  const maxConcurrent = document.getElementById('maxConcurrent');
   const usageModeRadios = document.querySelectorAll('input[name="usageMode"]');
   const saveBtn = document.getElementById('saveBtn');
   const status = document.getElementById('status');
@@ -34,7 +35,8 @@ document.addEventListener('DOMContentLoaded', () => {
     deepseekKey: '',
     targetLang: 'zh-Hans',
     triggerMode: 'hold',
-    usageMode: 'light'
+    usageMode: 'light',
+    maxConcurrent: 3
   }, (config) => {
     translatorType.value = config.translatorType;
     microsoftKey.value = config.microsoftKey;
@@ -42,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     deepseekKey.value = config.deepseekKey;
     targetLang.value = config.targetLang;
     triggerMode.value = config.triggerMode;
+    maxConcurrent.value = config.maxConcurrent || 3;
     // Set usage mode radio
     const usageRadio = document.querySelector(`input[name="usageMode"][value="${config.usageMode || 'light'}"]`);
     if (usageRadio) usageRadio.checked = true;
@@ -58,7 +61,8 @@ document.addEventListener('DOMContentLoaded', () => {
       deepseekKey: deepseekKey.value.trim(),
       targetLang: targetLang.value,
       triggerMode: triggerMode.value,
-      usageMode: usageMode
+      usageMode: usageMode,
+      maxConcurrent: parseInt(maxConcurrent.value) || 3
     };
 
     // Validate

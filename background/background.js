@@ -23,7 +23,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       microsoftRegion: 'global',
       deepseekKey: '',
       targetLang: 'zh-Hans',
-      triggerMode: 'hold'
+      triggerMode: 'hold',
+      usageMode: 'light',
+      maxConcurrent: 3
     }, (config) => {
       sendResponse(config);
     });

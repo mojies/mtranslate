@@ -8,11 +8,12 @@
   let isCtrlPressed = false;
   let ctrlHoldTimer = null;
   let isCtrlHoldReady = false;
-  let isTranslating = false;
+  let activeTranslations = 0;  // Track active translation count
   let config = {
     translatorType: 'microsoft',
     targetLang: 'zh-Hans',
-    triggerMode: 'hold'
+    triggerMode: 'hold',
+    maxConcurrent: 3
   };
 
   // Load configuration
@@ -169,12 +170,12 @@
 
   // Handle selected text (dictionary or translation)
   async function handleSelectedText() {
-    if (isTranslating) return;
+    if (activeTranslations >= config.maxConcurrent) return false;
 
     const selectedText = getSelectedText();
-    if (!selectedText) return null;
+    if (!selectedText) return false;
 
-    isTranslating = true;
+    activeTranslations++;
 
     // Check if it's a single English word
     if (isEnglishWord(selectedText)) {
@@ -194,7 +195,7 @@
       } catch (error) {
         showDictionaryResult(container, '查词典失败: ' + error.message, true);
       } finally {
-        isTranslating = false;
+        activeTranslations--;
       }
       return true;
     }
@@ -217,7 +218,7 @@
     } catch (error) {
       showTranslationResult(container, '翻译失败: ' + error.message, true);
     } finally {
-      isTranslating = false;
+      activeTranslations--;
     }
     return true;
   }
@@ -327,13 +328,13 @@
   }
 
   async function translateParagraph(paragraph) {
-    if (isTranslating) return;
+    if (activeTranslations >= config.maxConcurrent) return;
     if (hasTranslation(paragraph)) return;
 
     const text = paragraph.innerText.trim();
     if (!text) return;
 
-    isTranslating = true;
+    activeTranslations++;
 
     if (isEnglishWord(text)) {
       createTranslationContainer(paragraph, true);
@@ -352,7 +353,7 @@
       } catch (error) {
         showDictionary(paragraph, '查词典失败: ' + error.message, true);
       } finally {
-        isTranslating = false;
+        activeTranslations--;
       }
       return;
     }
@@ -374,7 +375,7 @@
     } catch (error) {
       showTranslation(paragraph, '翻译失败: ' + error.message, true);
     } finally {
-      isTranslating = false;
+      activeTranslations--;
     }
   }
 
