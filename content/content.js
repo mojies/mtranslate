@@ -64,7 +64,7 @@
     const container = document.createElement('div');
     container.className = isDictionary ? 'pt-selection-container pt-dictionary' : 'pt-translation-container';
     container.innerHTML = `
-      <div class="pt-translation-header">
+      <div class="pt-translation-header ${isDictionary ? 'pt-draggable-header' : ''}">
         <span class="pt-translation-label">${isDictionary ? '📖 dictionary' : '翻译'}</span>
         <button class="pt-close-btn" title="关闭">×</button>
       </div>
@@ -96,6 +96,9 @@
         container.style.zIndex = '999999';
       }
       document.body.appendChild(container);
+
+      // Make dictionary popup draggable
+      makeDraggable(container);
     } else {
       // Translation: embed after selection end
       if (selection && selection.rangeCount > 0) {
@@ -120,6 +123,49 @@
     }
 
     return container;
+  }
+
+  // Make element draggable by its header
+  function makeDraggable(element) {
+    const header = element.querySelector('.pt-draggable-header');
+    if (!header) return;
+
+    let isDragging = false;
+    let startX, startY, startLeft, startTop;
+
+    header.addEventListener('mousedown', (e) => {
+      // Don't drag if clicking close button
+      if (e.target.classList.contains('pt-close-btn')) return;
+
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      startLeft = parseInt(element.style.left) || 0;
+      startTop = parseInt(element.style.top) || 0;
+
+      header.style.cursor = 'grabbing';
+      e.preventDefault(); // Prevent text selection
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+
+      const deltaX = e.clientX - startX;
+      const deltaY = e.clientY - startY;
+
+      element.style.left = (startLeft + deltaX) + 'px';
+      element.style.top = (startTop + deltaY) + 'px';
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        header.style.cursor = 'grab';
+      }
+    });
+
+    // Set initial cursor
+    header.style.cursor = 'grab';
   }
 
   // Show dictionary result

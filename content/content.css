@@ -108,6 +108,16 @@
   border-bottom: 1px solid rgba(0, 0, 0, 0.1);
 }
 
+/* Draggable header for dictionary popup */
+.pt-draggable-header {
+  cursor: grab;
+  user-select: none;
+}
+
+.pt-draggable-header:active {
+  cursor: grabbing;
+}
+
 .pt-translation-label {
   font-size: 12px;
   color: #5f6368;
@@ -248,6 +258,14 @@
 
   .pt-translation-header {
     border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .pt-draggable-header {
+    cursor: grab;
+  }
+
+  .pt-draggable-header:active {
+    cursor: grabbing;
   }
 
   .pt-translation-label {
