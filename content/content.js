@@ -508,7 +508,7 @@
       }
     }
 
-    if (config.triggerMode === 'shortcut' && event.key === 'z' && event.ctrlKey) {
+    if (config.triggerMode === 'shortcut' && event.key === 'z' && event.altKey) {
       event.preventDefault();
       triggerTranslation();
     }
