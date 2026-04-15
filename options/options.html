@@ -89,6 +89,11 @@
         </select>
         <p class="hint">同时进行的翻译请求数量。并发数越高响应越快，但可能增加 API 负载。</p>
       </div>
+      <div class="form-group">
+        <label for="wordCountThreshold">长文本确认阈值（词数）</label>
+        <input type="number" id="wordCountThreshold" min="50" max="10000" step="50" value="300">
+        <p class="hint">当选择的文本超过此词数时，会弹出确认对话框。设为 0 可禁用此功能。</p>
+      </div>
     </section>
 
     <section class="settings-section">

@@ -25,7 +25,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       targetLang: 'zh-Hans',
       triggerMode: 'hold',
       usageMode: 'light',
-      maxConcurrent: 3
+      maxConcurrent: 3,
+      wordCountThreshold: 300
     }, (config) => {
       sendResponse(config);
     });

@@ -13,7 +13,8 @@
     translatorType: 'microsoft',
     targetLang: 'zh-Hans',
     triggerMode: 'hold',
-    maxConcurrent: 3
+    maxConcurrent: 3,
+    wordCountThreshold: 300
   };
 
   // Load configuration
@@ -31,6 +32,83 @@
   function isEnglishWord(text) {
     const trimmed = text.trim();
     return /^[a-zA-Z]+$/.test(trimmed) && trimmed.length >= 2 && trimmed.length <= 30;
+  }
+
+  // Count words in text (English words + CJK characters)
+  // English: sequences of letters (min 2 chars)
+  // CJK: each character counts as one word unit
+  function countWords(text) {
+    const trimmed = text.trim();
+    if (!trimmed) return 0;
+
+    // Count English words (sequences of 2+ letters)
+    const englishWords = trimmed.match(/[a-zA-Z]{2,}/g) || [];
+    const englishCount = englishWords.length;
+
+    // Count CJK characters (Chinese, Japanese, Korean)
+    // Unicode ranges: CJK Unified Ideographs, Hiragana, Katakana, Hangul
+    const cjkPattern = /[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/g;
+    const cjkChars = trimmed.match(cjkPattern) || [];
+    const cjkCount = cjkChars.length;
+
+    return englishCount + cjkCount;
+  }
+
+  // Create and show confirmation dialog for large text
+  // Returns a Promise that resolves to true (confirm) or false (cancel)
+  function showConfirmDialog(wordCount) {
+    return new Promise((resolve) => {
+      // Remove existing dialog if any
+      const existingDialog = document.querySelector('.pt-confirm-dialog');
+      if (existingDialog) {
+        existingDialog.remove();
+      }
+
+      const dialog = document.createElement('div');
+      dialog.className = 'pt-confirm-dialog';
+      dialog.innerHTML = `
+        <div class="pt-confirm-overlay"></div>
+        <div class="pt-confirm-box">
+          <div class="pt-confirm-header">
+            <span class="pt-confirm-icon">⚠️</span>
+            <span class="pt-confirm-title">文本过长确认</span>
+          </div>
+          <div class="pt-confirm-body">
+            <p>您选择的文本包含 <strong>${wordCount}</strong> 个词，翻译可能需要较长时间并消耗较多资源。</p>
+            <p>是否继续翻译？</p>
+          </div>
+          <div class="pt-confirm-footer">
+            <button class="pt-confirm-btn pt-confirm-cancel">取消</button>
+            <button class="pt-confirm-btn pt-confirm-ok">确认翻译</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(dialog);
+
+      // Handle button clicks
+      const cancelBtn = dialog.querySelector('.pt-confirm-cancel');
+      const okBtn = dialog.querySelector('.pt-confirm-ok');
+      const overlay = dialog.querySelector('.pt-confirm-overlay');
+
+      const closeAndResolve = (result) => {
+        dialog.remove();
+        resolve(result);
+      };
+
+      cancelBtn.addEventListener('click', () => closeAndResolve(false));
+      okBtn.addEventListener('click', () => closeAndResolve(true));
+      overlay.addEventListener('click', () => closeAndResolve(false));
+
+      // Handle Escape key
+      const handleEscape = (e) => {
+        if (e.key === 'Escape') {
+          document.removeEventListener('keydown', handleEscape);
+          closeAndResolve(false);
+        }
+      };
+      document.addEventListener('keydown', handleEscape);
+    });
   }
 
   // Get selected text
@@ -221,10 +299,9 @@
     const selectedText = getSelectedText();
     if (!selectedText) return false;
 
-    activeTranslations++;
-
-    // Check if it's a single English word
+    // Check if it's a single English word (dictionary case - no word limit check)
     if (isEnglishWord(selectedText)) {
+      activeTranslations++;
       const container = createContainerForSelection(selectedText, true);
 
       try {
@@ -245,6 +322,17 @@
       }
       return true;
     }
+
+    // Check word count before translation
+    const wordCount = countWords(selectedText);
+    const threshold = config.wordCountThreshold || 300;
+    console.log('Word count:', wordCount, 'Threshold:', threshold);
+    if (threshold > 0 && wordCount > threshold) {
+      const confirmed = await showConfirmDialog(wordCount);
+      if (!confirmed) return true; // User cancelled, but we handled the selection
+    }
+
+    activeTranslations++;
 
     // Regular translation for selected text
     const container = createContainerForSelection(selectedText, false);
@@ -380,9 +468,9 @@
     const text = paragraph.innerText.trim();
     if (!text) return;
 
-    activeTranslations++;
-
+    // Check if it's a single English word (dictionary case - no word limit check)
     if (isEnglishWord(text)) {
+      activeTranslations++;
       createTranslationContainer(paragraph, true);
 
       try {
@@ -404,6 +492,16 @@
       return;
     }
 
+    // Check word count before translation
+    const wordCount = countWords(text);
+    const threshold = config.wordCountThreshold || 300;
+    console.log('Paragraph word count:', wordCount, 'Threshold:', threshold);
+    if (threshold > 0 && wordCount > threshold) {
+      const confirmed = await showConfirmDialog(wordCount);
+      if (!confirmed) return; // User cancelled
+    }
+
+    activeTranslations++;
     createTranslationContainer(paragraph, false);
 
     try {

@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const targetLang = document.getElementById('targetLang');
   const triggerMode = document.getElementById('triggerMode');
   const maxConcurrent = document.getElementById('maxConcurrent');
+  const wordCountThreshold = document.getElementById('wordCountThreshold');
   const usageModeRadios = document.querySelectorAll('input[name="usageMode"]');
   const saveBtn = document.getElementById('saveBtn');
   const status = document.getElementById('status');
@@ -36,7 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
     targetLang: 'zh-Hans',
     triggerMode: 'hold',
     usageMode: 'light',
-    maxConcurrent: 3
+    maxConcurrent: 3,
+    wordCountThreshold: 300
   }, (config) => {
     translatorType.value = config.translatorType;
     microsoftKey.value = config.microsoftKey;
@@ -45,6 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
     targetLang.value = config.targetLang;
     triggerMode.value = config.triggerMode;
     maxConcurrent.value = config.maxConcurrent || 3;
+    wordCountThreshold.value = config.wordCountThreshold || 300;
     // Set usage mode radio
     const usageRadio = document.querySelector(`input[name="usageMode"][value="${config.usageMode || 'light'}"]`);
     if (usageRadio) usageRadio.checked = true;
@@ -62,7 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
       targetLang: targetLang.value,
       triggerMode: triggerMode.value,
       usageMode: usageMode,
-      maxConcurrent: parseInt(maxConcurrent.value) || 3
+      maxConcurrent: parseInt(maxConcurrent.value) || 3,
+      wordCountThreshold: parseInt(wordCountThreshold.value) || 300
     };
 
     // Validate

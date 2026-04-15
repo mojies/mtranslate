@@ -343,3 +343,156 @@
     color: #e8eaed;
   }
 }
+
+/* Confirmation dialog styles */
+.pt-confirm-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pt-confirm-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.pt-confirm-box {
+  position: relative;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  max-width: 400px;
+  width: 90%;
+  animation: pt-confirm-appear 0.2s ease-out;
+}
+
+@keyframes pt-confirm-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.pt-confirm-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.pt-confirm-icon {
+  font-size: 20px;
+}
+
+.pt-confirm-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #202124;
+}
+
+.pt-confirm-body {
+  padding: 20px;
+  color: #5f6368;
+  line-height: 1.6;
+}
+
+.pt-confirm-body p {
+  margin: 0 0 8px 0;
+}
+
+.pt-confirm-body strong {
+  color: #ea4335;
+  font-weight: 600;
+}
+
+.pt-confirm-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.pt-confirm-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.pt-confirm-cancel {
+  background: #f1f3f4;
+  color: #5f6368;
+}
+
+.pt-confirm-cancel:hover {
+  background: #e8eaed;
+}
+
+.pt-confirm-ok {
+  background: #4285f4;
+  color: #fff;
+}
+
+.pt-confirm-ok:hover {
+  background: #3367d6;
+}
+
+/* Dark mode for confirmation dialog */
+@media (prefers-color-scheme: dark) {
+  .pt-confirm-box {
+    background: #2d2d2d;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  }
+
+  .pt-confirm-header {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .pt-confirm-title {
+    color: #e8eaed;
+  }
+
+  .pt-confirm-body {
+    color: #9aa0a6;
+  }
+
+  .pt-confirm-footer {
+    border-top-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .pt-confirm-cancel {
+    background: #3d3d3d;
+    color: #9aa0a6;
+  }
+
+  .pt-confirm-cancel:hover {
+    background: #4d4d4d;
+  }
+
+  .pt-confirm-ok {
+    background: #8ab4f8;
+    color: #202124;
+  }
+
+  .pt-confirm-ok:hover {
+    background: #aecbfa;
+  }
+}
