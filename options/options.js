@@ -1,6 +1,8 @@
 // Options page script
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Firefox exposes Promise-based APIs on `browser`; Chrome exposes them on `chrome`.
+  const ext = globalThis.browser || globalThis.chrome;
   const translatorType = document.getElementById('translatorType');
   const microsoftSettings = document.getElementById('microsoftSettings');
   const deepseekSettings = document.getElementById('deepseekSettings');
@@ -29,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   translatorType.addEventListener('change', updateSettingsVisibility);
 
   // Load saved settings
-  chrome.storage.sync.get({
+  ext.storage.sync.get({
     translatorType: 'microsoft',
     microsoftKey: '',
     microsoftRegion: 'global',
@@ -39,7 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
     usageMode: 'light',
     maxConcurrent: 3,
     wordCountThreshold: 300
-  }, (config) => {
+  }).then((config) => {
     translatorType.value = config.translatorType;
     microsoftKey.value = config.microsoftKey;
     microsoftRegion.value = config.microsoftRegion;
@@ -52,10 +54,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const usageRadio = document.querySelector(`input[name="usageMode"][value="${config.usageMode || 'light'}"]`);
     if (usageRadio) usageRadio.checked = true;
     updateSettingsVisibility();
+  }).catch((error) => {
+    showStatus('读取设置失败: ' + error.message, true);
   });
 
   // Save settings
-  saveBtn.addEventListener('click', () => {
+  saveBtn.addEventListener('click', async () => {
     const usageMode = document.querySelector('input[name="usageMode"]:checked')?.value || 'light';
     const config = {
       translatorType: translatorType.value,
@@ -80,18 +84,20 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    chrome.storage.sync.set(config, () => {
+    try {
+      await ext.storage.sync.set(config);
       showStatus('设置已保存', false);
 
       // Notify content scripts
-      chrome.tabs.query({}, (tabs) => {
-        tabs.forEach(tab => {
-          chrome.tabs.sendMessage(tab.id, { action: 'configUpdated' }).catch(() => {
-            // Ignore errors for tabs that don't have content scripts
-          });
-        });
-      });
-    });
+      const tabs = await ext.tabs.query({});
+      await Promise.all(tabs.map(tab =>
+        ext.tabs.sendMessage(tab.id, { action: 'configUpdated' }).catch(() => {
+          // Ignore errors for tabs that don't have content scripts
+        })
+      ));
+    } catch (error) {
+      showStatus('保存设置失败: ' + error.message, true);
+    }
   });
 
   function showStatus(message, isError) {

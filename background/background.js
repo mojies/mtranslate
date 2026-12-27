@@ -1,7 +1,10 @@
-// Background service worker for handling translation API calls
+// Background script for handling translation API calls
+
+// Firefox exposes Promise-based APIs on `browser`; Chrome exposes them on `chrome`.
+const ext = globalThis.browser || globalThis.chrome;
 
 // Listen for messages from content script
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+ext.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'translate') {
     handleTranslation(request)
       .then(sendResponse)
@@ -17,7 +20,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === 'getConfig') {
-    chrome.storage.sync.get({
+    ext.storage.sync.get({
       translatorType: 'microsoft',
       microsoftKey: '',
       microsoftRegion: 'global',
@@ -27,15 +30,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       usageMode: 'light',
       maxConcurrent: 3,
       wordCountThreshold: 300
-    }, (config) => {
-      sendResponse(config);
-    });
+    }).then(sendResponse).catch(error => sendResponse({ error: error.message }));
     return true;
   }
 });
 
 async function handleTranslation(request) {
-  const config = await chrome.storage.sync.get({
+  const config = await ext.storage.sync.get({
     translatorType: 'microsoft',
     microsoftKey: '',
     microsoftRegion: 'global',
@@ -87,7 +88,7 @@ async function translateWithMicrosoft(text, targetLang, subscriptionKey, region)
 }
 
 async function handleDictionaryLookup(request) {
-  const config = await chrome.storage.sync.get({
+  const config = await ext.storage.sync.get({
     deepseekKey: '',
     usageMode: 'light'
   });
@@ -193,14 +194,14 @@ async function translateWithDeepSeek(text, targetLang, apiKey, usageMode) {
   const shortPrompt = '你是专业翻译。只输出翻译结果，不要添加任何解释或注释。';
 
   // Long Chinese prompt for heavy usage (enables DeepSeek context caching, requires >64 tokens)
-  const longPrompt = `你是专业翻译，擅长准确自然的翻译工作。将文本翻译到目标语言时保持原意、语气和风格。
-
+  const longPrompt = `你是专业翻译，擅长准确自然的翻译工作。
 翻译准则：
 1. 保持原意，不增减信息
 2. 保持原文语气和风格
 3. 使用目标语言的自然表达
 4. 合理处理专业术语和专有名词
-5. 只输出翻译结果，不要解释或注释
+5. 缩写/应用文档标题不要翻译
+6. 只输出翻译结果，不要解释或注释
 
 输出规则：
 - 不要输出任何额外信息

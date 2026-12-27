@@ -3,6 +3,9 @@
 (function() {
   'use strict';
 
+  // Firefox exposes Promise-based APIs on `browser`; Chrome exposes them on `chrome`.
+  const ext = globalThis.browser || globalThis.chrome;
+
   let currentParagraph = null;
   let hoveredParagraph = null;
   let isCtrlPressed = false;
@@ -19,11 +22,15 @@
 
   // Load configuration
   function loadConfig() {
-    chrome.runtime.sendMessage({ action: 'getConfig' }, (response) => {
-      if (response) {
-        config = response;
-      }
-    });
+    return ext.runtime.sendMessage({ action: 'getConfig' })
+      .then((response) => {
+        if (response && !response.error) {
+          config = response;
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load configuration:', error);
+      });
   }
 
   loadConfig();
@@ -54,6 +61,83 @@
     return englishCount + cjkCount;
   }
 
+  // Build extension UI with DOM APIs so API responses stay plain text.
+  function createElement(tagName, className, text) {
+    const element = document.createElement(tagName);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  // Shared loading frame for selection and paragraph results.
+  function createResultFrame(isDictionary, draggable = false) {
+    const containerClass = draggable
+      ? 'pt-selection-container pt-dictionary'
+      : (isDictionary ? 'pt-translation-container pt-dictionary' : 'pt-translation-container');
+    const container = createElement('div', containerClass);
+    const header = createElement('div', 'pt-translation-header');
+    if (draggable) header.classList.add('pt-draggable-header');
+    header.appendChild(createElement('span', 'pt-translation-label', isDictionary ? '📖 dictionary' : '翻译'));
+
+    const closeButton = createElement('button', 'pt-close-btn', '×');
+    closeButton.type = 'button';
+    closeButton.title = '关闭';
+    header.appendChild(closeButton);
+
+    const content = createElement('div', 'pt-translation-content');
+    const loading = createElement('div', 'pt-translation-loading');
+    loading.appendChild(createElement('span', 'pt-spinner'));
+    loading.appendChild(createElement('span', '', isDictionary ? '查词典中...' : '翻译中...'));
+    content.appendChild(loading);
+    container.append(header, content);
+
+    return container;
+  }
+
+  function renderTranslationContent(contentDiv, text, isError) {
+    const result = createElement('div', isError ? 'pt-translation-error' : 'pt-translation-text', String(text ?? ''));
+    contentDiv.replaceChildren(result);
+  }
+
+  function renderDictionaryContent(contentDiv, data, isError) {
+    if (isError) {
+      renderTranslationContent(contentDiv, data, true);
+      return;
+    }
+
+    if (data.raw) {
+      renderTranslationContent(contentDiv, data.raw, false);
+      return;
+    }
+
+    const elements = [createElement('div', 'pt-dictionary-word', String(data.word ?? ''))];
+
+    if (data.parts && data.parts.length > 0) {
+      const parts = createElement('div', 'pt-dictionary-parts');
+      data.parts.forEach(part => {
+        const partElement = createElement('div', 'pt-dictionary-part');
+        partElement.append(
+          createElement('span', 'pt-pos', String(part.pos ?? '')),
+          ' ',
+          createElement('span', 'pt-meaning', String(part.meaning ?? ''))
+        );
+        parts.appendChild(partElement);
+      });
+      elements.push(parts);
+    }
+
+    if (data.phrases && data.phrases.length > 0) {
+      const phrases = createElement('div', 'pt-dictionary-phrases');
+      phrases.appendChild(createElement('div', 'pt-phrases-label', '常用词组：'));
+      data.phrases.forEach(phrase => {
+        phrases.appendChild(createElement('div', 'pt-phrase', `• ${phrase}`));
+      });
+      elements.push(phrases);
+    }
+
+    contentDiv.replaceChildren(...elements);
+  }
+
   // Create and show confirmation dialog for large text
   // Returns a Promise that resolves to true (confirm) or false (cancel)
   function showConfirmDialog(wordCount) {
@@ -66,31 +150,36 @@
 
       const dialog = document.createElement('div');
       dialog.className = 'pt-confirm-dialog';
-      dialog.innerHTML = `
-        <div class="pt-confirm-overlay"></div>
-        <div class="pt-confirm-box">
-          <div class="pt-confirm-header">
-            <span class="pt-confirm-icon">⚠️</span>
-            <span class="pt-confirm-title">文本过长确认</span>
-          </div>
-          <div class="pt-confirm-body">
-            <p>您选择的文本包含 <strong>${wordCount}</strong> 个词，翻译可能需要较长时间并消耗较多资源。</p>
-            <p>是否继续翻译？</p>
-          </div>
-          <div class="pt-confirm-footer">
-            <button class="pt-confirm-btn pt-confirm-cancel">取消</button>
-            <button class="pt-confirm-btn pt-confirm-ok">确认翻译</button>
-          </div>
-        </div>
-      `;
+
+      const overlay = createElement('div', 'pt-confirm-overlay');
+      const box = createElement('div', 'pt-confirm-box');
+      const header = createElement('div', 'pt-confirm-header');
+      header.append(
+        createElement('span', 'pt-confirm-icon', '⚠️'),
+        createElement('span', 'pt-confirm-title', '文本过长确认')
+      );
+
+      const body = createElement('div', 'pt-confirm-body');
+      const summary = createElement('p');
+      summary.append(
+        '您选择的文本包含 ',
+        createElement('strong', '', String(wordCount)),
+        ' 个词，翻译可能需要较长时间并消耗较多资源。'
+      );
+      body.append(summary, createElement('p', '', '是否继续翻译？'));
+
+      const footer = createElement('div', 'pt-confirm-footer');
+      const cancelBtn = createElement('button', 'pt-confirm-btn pt-confirm-cancel', '取消');
+      const okBtn = createElement('button', 'pt-confirm-btn pt-confirm-ok', '确认翻译');
+      cancelBtn.type = 'button';
+      okBtn.type = 'button';
+      footer.append(cancelBtn, okBtn);
+      box.append(header, body, footer);
+      dialog.append(overlay, box);
 
       document.body.appendChild(dialog);
 
       // Handle button clicks
-      const cancelBtn = dialog.querySelector('.pt-confirm-cancel');
-      const okBtn = dialog.querySelector('.pt-confirm-ok');
-      const overlay = dialog.querySelector('.pt-confirm-overlay');
-
       const closeAndResolve = (result) => {
         dialog.remove();
         resolve(result);
@@ -139,20 +228,7 @@
       existingMarker.remove();
     }
 
-    const container = document.createElement('div');
-    container.className = isDictionary ? 'pt-selection-container pt-dictionary' : 'pt-translation-container';
-    container.innerHTML = `
-      <div class="pt-translation-header ${isDictionary ? 'pt-draggable-header' : ''}">
-        <span class="pt-translation-label">${isDictionary ? '📖 dictionary' : '翻译'}</span>
-        <button class="pt-close-btn" title="关闭">×</button>
-      </div>
-      <div class="pt-translation-content">
-        <div class="pt-translation-loading">
-          <span class="pt-spinner"></span>
-          <span>${isDictionary ? '查词典中...' : '翻译中...'}</span>
-        </div>
-      </div>
-    `;
+    const container = createResultFrame(isDictionary, isDictionary);
 
     container.querySelector('.pt-close-btn').addEventListener('click', () => {
       container.remove();
@@ -249,47 +325,13 @@
   // Show dictionary result
   function showDictionaryResult(container, data, isError = false) {
     const contentDiv = container.querySelector('.pt-translation-content');
-
-    if (isError) {
-      contentDiv.innerHTML = `<div class="pt-translation-error">${data}</div>`;
-      return;
-    }
-
-    if (data.raw) {
-      contentDiv.innerHTML = `<div class="pt-translation-text">${data.raw}</div>`;
-      return;
-    }
-
-    let html = `<div class="pt-dictionary-word">${data.word}</div>`;
-
-    if (data.parts && data.parts.length > 0) {
-      html += '<div class="pt-dictionary-parts">';
-      data.parts.forEach(part => {
-        html += `<div class="pt-dictionary-part"><span class="pt-pos">${part.pos}</span> <span class="pt-meaning">${part.meaning}</span></div>`;
-      });
-      html += '</div>';
-    }
-
-    if (data.phrases && data.phrases.length > 0) {
-      html += '<div class="pt-dictionary-phrases">';
-      html += '<div class="pt-phrases-label">常用词组：</div>';
-      data.phrases.forEach(phrase => {
-        html += `<div class="pt-phrase">• ${phrase}</div>`;
-      });
-      html += '</div>';
-    }
-
-    contentDiv.innerHTML = html;
+    renderDictionaryContent(contentDiv, data, isError);
   }
 
   // Show translation result
   function showTranslationResult(container, text, isError = false) {
     const contentDiv = container.querySelector('.pt-translation-content');
-    if (isError) {
-      contentDiv.innerHTML = `<div class="pt-translation-error">${text}</div>`;
-    } else {
-      contentDiv.innerHTML = `<div class="pt-translation-text">${text}</div>`;
-    }
+    renderTranslationContent(contentDiv, text, isError);
   }
 
   // Handle selected text (dictionary or translation)
@@ -305,7 +347,7 @@
       const container = createContainerForSelection(selectedText, true);
 
       try {
-        const response = await chrome.runtime.sendMessage({
+        const response = await ext.runtime.sendMessage({
           action: 'dictionary',
           word: selectedText.toLowerCase()
         });
@@ -338,7 +380,7 @@
     const container = createContainerForSelection(selectedText, false);
 
     try {
-      const response = await chrome.runtime.sendMessage({
+      const response = await ext.runtime.sendMessage({
         action: 'translate',
         text: selectedText,
         targetLang: config.targetLang
@@ -380,21 +422,8 @@
       existing.remove();
     }
 
-    const container = document.createElement('div');
-    container.className = isDictionary ? 'pt-translation-container pt-dictionary' : 'pt-translation-container';
+    const container = createResultFrame(isDictionary);
     container.dataset.ptFor = id;
-    container.innerHTML = `
-      <div class="pt-translation-header">
-        <span class="pt-translation-label">${isDictionary ? '📖 dictionary' : '翻译'}</span>
-        <button class="pt-close-btn" title="关闭">×</button>
-      </div>
-      <div class="pt-translation-content">
-        <div class="pt-translation-loading">
-          <span class="pt-spinner"></span>
-          <span>${isDictionary ? '查词典中...' : '翻译中...'}</span>
-        </div>
-      </div>
-    `;
 
     container.querySelector('.pt-close-btn').addEventListener('click', () => {
       container.remove();
@@ -414,11 +443,7 @@
     if (!container) return;
 
     const contentDiv = container.querySelector('.pt-translation-content');
-    if (isError) {
-      contentDiv.innerHTML = `<div class="pt-translation-error">${text}</div>`;
-    } else {
-      contentDiv.innerHTML = `<div class="pt-translation-text">${text}</div>`;
-    }
+    renderTranslationContent(contentDiv, text, isError);
   }
 
   function showDictionary(paragraph, data, isError = false) {
@@ -428,37 +453,7 @@
     if (!container) return;
 
     const contentDiv = container.querySelector('.pt-translation-content');
-
-    if (isError) {
-      contentDiv.innerHTML = `<div class="pt-translation-error">${data}</div>`;
-      return;
-    }
-
-    if (data.raw) {
-      contentDiv.innerHTML = `<div class="pt-translation-text">${data.raw}</div>`;
-      return;
-    }
-
-    let html = `<div class="pt-dictionary-word">${data.word}</div>`;
-
-    if (data.parts && data.parts.length > 0) {
-      html += '<div class="pt-dictionary-parts">';
-      data.parts.forEach(part => {
-        html += `<div class="pt-dictionary-part"><span class="pt-pos">${part.pos}</span> <span class="pt-meaning">${part.meaning}</span></div>`;
-      });
-      html += '</div>';
-    }
-
-    if (data.phrases && data.phrases.length > 0) {
-      html += '<div class="pt-dictionary-phrases">';
-      html += '<div class="pt-phrases-label">常用词组：</div>';
-      data.phrases.forEach(phrase => {
-        html += `<div class="pt-phrase">• ${phrase}</div>`;
-      });
-      html += '</div>';
-    }
-
-    contentDiv.innerHTML = html;
+    renderDictionaryContent(contentDiv, data, isError);
   }
 
   async function translateParagraph(paragraph) {
@@ -474,7 +469,7 @@
       createTranslationContainer(paragraph, true);
 
       try {
-        const response = await chrome.runtime.sendMessage({
+        const response = await ext.runtime.sendMessage({
           action: 'dictionary',
           word: text.toLowerCase()
         });
@@ -505,7 +500,7 @@
     createTranslationContainer(paragraph, false);
 
     try {
-      const response = await chrome.runtime.sendMessage({
+      const response = await ext.runtime.sendMessage({
         action: 'translate',
         text: text,
         targetLang: config.targetLang
@@ -647,7 +642,7 @@
   document.addEventListener('click', handleClick, true);
 
   // Listen for config updates
-  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  ext.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'configUpdated') {
       loadConfig();
     }

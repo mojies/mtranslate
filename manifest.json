@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paragraph Translator",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Translate paragraphs by hovering and pressing Ctrl",
   "permissions": [
     "storage",

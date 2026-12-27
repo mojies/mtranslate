@@ -1,8 +1,20 @@
 {
   "manifest_version": 2,
   "name": "Paragraph Translator",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Translate paragraphs by hovering and pressing Ctrl",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "paragraph-translator@translate-plugin.local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["websiteContent", "authenticationInfo"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
   "permissions": [
     "storage",
     "activeTab",
